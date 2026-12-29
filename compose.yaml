@@ -1,0 +1,77 @@
+name: relay-desk
+x-env: &env
+  DATABASE_URL: postgres://relay:${RUNTIME_PASSWORD:?run node init.js}@db/relay_staging
+  REDIS_URL: redis://redis
+  ORIGIN: https://localhost:8446
+  ALIAS_SECRET: ${ALIAS_SECRET}
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+x-app: &app
+  build: {context: ., target: app}
+  image: relay-desk-app:local
+  environment: *env
+  depends_on:
+    db: {condition: service_healthy}
+services:
+  db:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: relay_staging
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-d","relay_staging"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7.4.5-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:8026:8025"]
+  setup:
+    <<: *app
+    profiles: [setup]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/relay_staging
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD}
+    command: npm run db:migrate
+  fixtures:
+    <<: *app
+    profiles: [setup]
+    environment:
+      <<: *env
+      APP_ENV: staging
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+    command: npm run db:seed
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      SESSION_SECRET: ${SESSION_SECRET}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://localhost:3000/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 4s
+      retries: 15
+  worker:
+    <<: *app
+    command: npm run worker
+  web:
+    build: {context: ., target: web}
+    ports: ["127.0.0.1:8446:8446"]
+    volumes: [certs:/data]
+    depends_on:
+      api: {condition: service_healthy}
+  sender:
+    <<: *app
+    profiles: [monitoring]
+    command: npm run sender
+    environment:
+      <<: *env
+      SENTINEL_INGEST: ${SENTINEL_INGEST:-}
+    volumes: ["./secrets:/keys:ro"]
+volumes:
+  data:
+  certs:

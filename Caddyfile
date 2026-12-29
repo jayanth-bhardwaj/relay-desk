@@ -1,0 +1,7 @@
+https://localhost:8446 {
+ tls internal
+ @backend path /api/* /health /ready
+ reverse_proxy @backend api:3000
+ root * /srv
+ file_server
+}

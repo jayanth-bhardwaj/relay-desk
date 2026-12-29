@@ -1,0 +1,7 @@
+.git
+.env*
+secrets
+node_modules
+apps/web/dist
+test-results
+*.log

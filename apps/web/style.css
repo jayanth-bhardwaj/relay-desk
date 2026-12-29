@@ -1,0 +1,391 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #15343b;
+  background: #f5f7f6;
+  font:
+    15px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+button,
+input,
+textarea,
+select {
+  color: inherit;
+  font: inherit;
+  border: 1px solid #d4dfdc;
+  border-radius: 9px;
+  background: white;
+  padding: 10px 13px;
+  min-width: 0;
+}
+button {
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+}
+button:hover,
+.selected,
+.company:hover {
+  background: #d9f4ee;
+  color: #066459;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #e68c42;
+  outline-offset: 2px;
+}
+input:not([type="checkbox"]),
+textarea,
+label select {
+  display: block;
+  width: 100%;
+  margin: 7px 0 16px;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+textarea {
+  resize: vertical;
+  min-height: 112px;
+  font-weight: 400;
+}
+.primary {
+  background: #08776b;
+  color: white;
+  border-color: transparent;
+}
+.primary:hover {
+  background: #065e56;
+  color: white;
+}
+h2 {
+  font-size: 27px;
+  letter-spacing: -1px;
+  line-height: 1.2;
+  margin: 12px 0 18px;
+  overflow-wrap: anywhere;
+}
+p {
+  color: #607375;
+  overflow-wrap: anywhere;
+}
+small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #677e80;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 21px;
+  letter-spacing: -0.8px;
+}
+i {
+  display: inline-block;
+  width: 29px;
+  height: 29px;
+  border-radius: 9px;
+  background: linear-gradient(
+    135deg,
+    #67e0c8 45%,
+    transparent 45% 55%,
+    #fcb475 55%
+  );
+  transform: rotate(-7deg);
+}
+.entry {
+  display: grid;
+  grid-template-columns: 48% 1fr;
+  min-height: 100dvh;
+  background: #fff;
+}
+.poster {
+  background:
+    radial-gradient(ellipse at 90% 100%, #1c5e60, transparent 60%), #11333b;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7vh 6vw 3vh;
+}
+.poster small,
+.poster span {
+  color: #72deca;
+  letter-spacing: 2px;
+}
+.poster p {
+  color: #cae1de;
+  max-width: 360px;
+  font-size: 18px;
+}
+h1 {
+  font-size: clamp(42px, 5vw, 86px);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  margin: 20px 0;
+}
+.poster svg {
+  width: 100%;
+  max-height: 32vh;
+}
+.login {
+  display: grid;
+  place-items: center;
+  padding: 30px;
+}
+.login > div {
+  width: min(100%, 370px);
+}
+.login .brand,
+.mobile {
+  display: none;
+}
+.login h2 {
+  font-size: 34px;
+  margin-bottom: 6px;
+}
+.login p {
+  margin: 0 0 30px;
+}
+.login button {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 13px;
+}
+.company {
+  display: flex;
+  justify-content: space-between;
+  text-transform: capitalize;
+}
+header,
+nav,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  background: #11333b;
+  color: white;
+  padding: 15px 3vw;
+  text-transform: capitalize;
+}
+header button {
+  color: white;
+  background: #ffffff0d;
+  border-color: #ffffff30;
+}
+header .brand {
+  margin-right: 22px;
+}
+.spacer {
+  flex: 1;
+}
+nav {
+  background: white;
+  padding: 10px 3vw;
+  border-bottom: 1px solid #dde5e3;
+}
+nav button,
+.tools button:not(.primary) {
+  border: 0;
+  text-transform: capitalize;
+}
+nav button:hover,
+.tools button:hover {
+  background: #ecf6f5;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(340px, 30%) minmax(0, 1fr);
+  height: calc(100dvh - 136px);
+}
+aside,
+article {
+  overflow: auto;
+}
+aside {
+  background: #fff;
+  border-right: 1px solid #dde5e3;
+}
+.tools,
+.pad {
+  padding: 20px;
+}
+.tools .line + .line {
+  margin-top: 12px;
+}
+.line {
+  justify-content: space-between;
+}
+.tools select {
+  flex: 1;
+  font-size: 14px;
+}
+.row {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 19px 23px;
+  border-top: 1px solid #e6eceb;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.row b {
+  display: block;
+  font-size: 16px;
+  margin: 6px 0 10px;
+}
+.row.active {
+  background: #e8f7f3;
+  box-shadow: inset 4px 0 #08776b;
+}
+em {
+  display: inline-block;
+  font: 600 12px system-ui;
+  background: #e8eff8;
+  padding: 3px 7px;
+  border-radius: 6px;
+  margin-right: 6px;
+}
+.P2,
+.internal {
+  background: #fff2d8;
+}
+.P1,
+[role="alert"] {
+  background: #ffe3de;
+  color: #942f26;
+}
+[role="alert"] {
+  padding: 10px 4vw;
+}
+.late {
+  color: #b23c20;
+}
+article {
+  padding: 32px 5vw;
+}
+.empty {
+  text-align: center;
+  margin: 20vh auto;
+}
+.wrap {
+  flex-wrap: wrap;
+  font-size: 14px;
+  justify-content: flex-start;
+  margin: 16px 0;
+  gap: 15px;
+}
+.message,
+fieldset,
+.metrics > div {
+  background: white;
+  border: 1px solid #dce5e4;
+  border-radius: 13px;
+  padding: 20px;
+  margin: 14px 0;
+  min-width: 0;
+}
+.message p {
+  white-space: pre-wrap;
+  margin: 7px 0 0;
+  color: #344b51;
+}
+.message small {
+  margin-left: 8px;
+}
+.message.internal,
+fieldset.internal {
+  background: #fff4df;
+}
+.wide {
+  max-width: 1100px;
+  margin: auto;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  text-transform: capitalize;
+}
+.metrics h2 {
+  margin-bottom: 0;
+}
+.wide form {
+  border-bottom: 1px solid #eee;
+  padding-bottom: 10px;
+}
+@media (max-width: 760px) {
+  .entry {
+    display: block;
+  }
+  .poster,
+  .split article,
+  .opened aside,
+  .spacer {
+    display: none;
+  }
+  .login {
+    min-height: 90dvh;
+  }
+  .login .brand {
+    display: flex;
+    margin-bottom: 50px;
+  }
+  header {
+    flex-wrap: wrap;
+    font-size: 13px;
+    justify-content: space-between;
+    padding: 12px 16px;
+  }
+  header .brand {
+    font-size: 18px;
+    margin-right: 0;
+  }
+  header button,
+  nav button {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  nav {
+    gap: 4px;
+    overflow: auto;
+  }
+  .split {
+    display: block;
+    height: auto;
+  }
+  .opened article,
+  .mobile {
+    display: block;
+  }
+  .mobile {
+    margin-bottom: 18px;
+  }
+  article {
+    padding: 20px 16px;
+  }
+  .tools {
+    padding: 16px;
+  }
+  .message,
+  fieldset {
+    padding: 14px;
+  }
+  textarea,
+  input {
+    font-size: 16px;
+  }
+}
