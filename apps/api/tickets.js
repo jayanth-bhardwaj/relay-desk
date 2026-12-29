@@ -36,20 +36,23 @@ const fields = `t.*,t.updated::text as stamp,
 export function tickets(route) {
   route("get", "/tickets", async (c) => {
     const { q, filters: f, m } = c,
-      [time, id, n] = page(f);
+      [time, id, n] = page(f),
+      rawQ = f.q || null,
+      likeQ = rawQ ? rawQ.replace(/[\\%_]/g, "\\$&") : null;
     const rows = await q(
       `select ${fields} from tickets t where ${scope} and (updated,t.id)<($5,$6)
  and ($7::text is null or state=$7) and ($8::text is null or priority=$8)
- and ($9::text is null or title ilike '%'||$9||'%' or number::text=$9)
- and (not $10 or assignee_id=$11) and (not $12 or assignee_id is null)
- and (not $13 or exists(select from targets x where x.w=t.w and x.ticket=t.id and met_at is null and due_at<now()))
- order by updated desc,t.id desc limit $14`,
+ and ($9::text is null or title ilike '%'||$9||'%' escape '\\' or number::text=$10)
+ and (not $11 or assignee_id=$12) and (not $13 or assignee_id is null)
+ and (not $14 or exists(select from targets x where x.w=t.w and x.ticket=t.id and met_at is null and due_at<now()))
+ order by updated desc,t.id desc limit $15`,
       ...args(c),
       time,
       id,
       f.state || null,
       f.priority || null,
-      f.q || null,
+      likeQ,
+      rawQ,
       f.mine === "true",
       m.id,
       f.unassigned === "true",

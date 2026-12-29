@@ -15,7 +15,7 @@ Local Docker checks on 2026-12-29 used fictional accounts. Screenshots in this f
 | Delivery interruption | A paused Mailpit left one ready job with one attempt. After recovery, sent jobs increased from seven to eight with one delivery_retry event |
 | Monitoring | All five service types recorded locally. Mock receiver checks cover temporary failure, replay, duplicate acknowledgement and field rejection |
 | Measured SLA | Controlled timestamps returned 25 minutes to reply, 40 to resolve, two met targets and zero breaches. Completion exactly at deadline also produced zero breaches |
-| Pending | Live SentinelAI ingestion, collector readings, hosted CI, a complete 24-hour run and sustained-load measurements remain unverified |
+| Pending | Live SentinelAI ingestion, collector readings, hosted CI, and a complete 24-hour run remain unverified. Security review, hardening, load testing, and the stability harness are documented in [security-and-load.md](security-and-load.md) |
 
 ## SentinelAI
 

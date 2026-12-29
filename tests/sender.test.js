@@ -30,4 +30,14 @@ test("outage and duplicate acknowledgement preserve event identity", async () =>
   assert.ok(
     (await postEvent("", "fixture", { ...event, email: "private" })).held,
   );
+  assert.ok(
+    (await postEvent("https://receiver.invalid/api/ingest", "fixture", {
+      ...event,
+      kind: "constructor",
+    })).held,
+  );
+  assert.ok(
+    (await postEvent("https://receiver.invalid/api/ingest", "fixture", null))
+      .held,
+  );
 });

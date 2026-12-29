@@ -3,7 +3,7 @@ import cookies from "cookie-parser";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { createClient } from "redis";
-import { randomBytes, createHmac } from "node:crypto";
+import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { pool, env, emit, tx, hash, alias, password } from "../../db/core.js";
 import {
@@ -23,6 +23,12 @@ const cache = async (promise) =>
   );
 const csrf = (s) =>
   createHmac("sha256", env.SESSION_SECRET).update(s).digest("hex");
+const safeEqual = (a, b) => {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
 const cookie = { secure: true, httpOnly: true, sameSite: "strict", path: "/" };
 const dummy = await password(crypto.randomUUID());
 app.set("trust proxy", 1);
@@ -126,7 +132,8 @@ app.use("/api", async (req, res, next) => {
   ).rows[0];
   check(user, 401);
   Object.assign(req, user);
-  if (req.method !== "GET") check(req.get("x-csrf-token") === csrf(s), 403);
+  if (req.method !== "GET")
+    check(safeEqual(req.get("x-csrf-token"), csrf(s)), 403);
   next();
 });
 app.post("/api/auth/logout", async (req, res) => {
@@ -194,7 +201,11 @@ function route(method, path, handler) {
     if (result.summary) {
       const { key, compute } = result;
       const hit = redis.isReady && (await cache(redis.get(key)));
-      if (hit) return res.json(JSON.parse(hit));
+      if (hit) {
+        try {
+          return res.json(JSON.parse(hit));
+        } catch {}
+      }
       const data = await compute();
       if (redis.isReady)
         await cache(redis.setEx(key, 30, JSON.stringify(data)));
@@ -264,6 +275,7 @@ route("patch", "/members/:mid", async ({ one, q, w, m, b, params, audit }) => {
     ...old,
     ...member.partial().extend({ active: z.boolean().optional() }).parse(b),
   };
+  if (d.role !== "agent") d.team_id = null;
   const r = await one(
     "update memberships set role=$3,team_id=$4,active=$5 where w=$1 and id=$2 returning *",
     w,
@@ -380,4 +392,22 @@ app.use((e, req, res, next) => {
       trace_id: req.trace,
     });
 });
-app.listen(3000);
+const server = app.listen(3000);
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  const timer = setTimeout(() => process.exit(1), 10000);
+  timer.unref();
+  server.close(async () => {
+    try {
+      if (redis.isOpen) await redis.quit();
+    } catch {
+      redis.disconnect();
+    }
+    await pool.end().catch(() => {});
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

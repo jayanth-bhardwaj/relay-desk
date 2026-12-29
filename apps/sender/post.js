@@ -6,10 +6,11 @@ const allowed = {
   request: ["method", "route", "status", "latency_ms", "trace_id"],
 };
 export async function postEvent(url, key, event, send = fetch) {
+  if (!event || typeof event !== "object" || !Object.hasOwn(allowed, event.kind))
+    return { ok: false, held: true };
   const body = JSON.stringify({ events: [event] });
   const fields = allowed[event.kind];
   if (
-    !Array.isArray(fields) ||
     Object.keys(event).some((k) => ![...common, ...fields].includes(k)) ||
     Buffer.byteLength(body) > 16384 ||
     !key

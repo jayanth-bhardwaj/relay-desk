@@ -37,7 +37,7 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/relay_staging
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD}
-    command: npm run db:migrate
+    command: ["node", "db/setup.js", "migrate"]
   fixtures:
     <<: *app
     profiles: [setup]
@@ -45,29 +45,45 @@ services:
       <<: *env
       APP_ENV: staging
       DEMO_PASSWORD: ${DEMO_PASSWORD}
-    command: npm run db:seed
+    command: ["node", "db/setup.js", "seed"]
   api:
     <<: *app
     environment:
       <<: *env
       SESSION_SECRET: ${SESSION_SECRET}
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
     healthcheck:
       test: ["CMD","node","-e","fetch('http://localhost:3000/ready').then(r=>process.exit(r.ok?0:1))"]
       interval: 4s
       retries: 15
   worker:
     <<: *app
-    command: npm run worker
+    command: ["node", "apps/worker/index.js"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
   web:
     build: {context: ., target: web}
     ports: ["127.0.0.1:8446:8446"]
     volumes: [certs:/data]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       api: {condition: service_healthy}
   sender:
     <<: *app
     profiles: [monitoring]
-    command: npm run sender
+    command: ["node", "apps/sender/index.js"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
     environment:
       <<: *env
       SENTINEL_INGEST: ${SENTINEL_INGEST:-}

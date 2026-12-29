@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 export const env = process.env;
 export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
+  max: Number(env.PG_POOL_MAX) || 10,
   connectionTimeoutMillis: 3000,
 });
 pool.on("error", () => console.error("Database connection lost"));
@@ -17,6 +18,8 @@ export const hash = (x) => createHash("sha256").update(x).digest("hex");
 export const alias = (x) =>
   createHmac("sha256", env.ALIAS_SECRET).update(x).digest("hex").slice(0, 20);
 export async function password(message, saved) {
+  if (saved !== undefined && !/^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(saved))
+    return false;
   const salt = saved?.split(".")[0] || randomBytes(16).toString("hex");
   const key = await promisify(argon2)("argon2id", {
     message,

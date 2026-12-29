@@ -33,11 +33,18 @@ async function send() {
   );
   if (held) console.error("Review export", row.id);
 }
-while (true) {
+let stopping = false;
+const stop = () => {
+  stopping = true;
+};
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
+while (!stopping) {
   try {
     await send();
   } catch {
     console.error("Sender unavailable");
-    await sleep(5000);
+    if (!stopping) await sleep(5000);
   }
 }
+await pool.end().catch(() => {});

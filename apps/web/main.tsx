@@ -7,16 +7,17 @@ type Membership = { w: string; id: string; name: string; role: string };
 type User = { name: string; csrf: string; memberships: Membership[] };
 let token = "";
 async function api(path: string, method = "GET", data?: Row, version?: number) {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-CSRF-Token": token,
-    "Idempotency-Key": crypto.randomUUID(),
-  };
+  const headers: Record<string, string> = {};
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    headers["X-CSRF-Token"] = token;
+    headers["Idempotency-Key"] = crypto.randomUUID();
+  }
   if (version) headers["If-Match"] = '"' + version + '"';
   const res = await fetch("/api" + path, {
     method,
     headers,
-    body: JSON.stringify(data),
+    body: method === "GET" ? undefined : JSON.stringify(data),
   });
   if (res.status === 204) return;
   const result = await res.json();
@@ -779,7 +780,12 @@ function Desk({
                 <button
                   onClick={() => {
                     const a = extra.audit.at(-1);
-                    setPage(encodeURIComponent(btoa(a.stamp + "|" + a.id)));
+                    setPage(
+                      btoa(a.stamp + "|" + a.id)
+                        .replaceAll("+", "-")
+                        .replaceAll("/", "_")
+                        .replace(/=+$/, ""),
+                    );
                   }}
                 >
                   Older events

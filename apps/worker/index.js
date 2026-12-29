@@ -138,19 +138,47 @@ async function sample() {
     "delete from idempotency where created<now()-interval '24 hours';delete from telemetry_outbox where ack<now()-interval '24 hours';delete from sessions where expires<now()",
   );
 }
+let stopping = false;
+const timers = new Set();
+let active = 0;
 function loop(fn, ms) {
   async function run() {
+    if (stopping) return;
+    active++;
     try {
       await fn();
     } catch (e) {
       console.error(fn.name, e.code || e.name);
     } finally {
-      setTimeout(run, ms);
+      active--;
+      if (!stopping) {
+        const t = setTimeout(() => {
+          timers.delete(t);
+          run();
+        }, ms);
+        timers.add(t);
+      }
     }
   }
   run();
 }
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  for (const t of timers) clearTimeout(t);
+  timers.clear();
+  const wait = setInterval(async () => {
+    if (active === 0) {
+      clearInterval(wait);
+      await pool.end().catch(() => {});
+      process.exit(0);
+    }
+  }, 100);
+  setTimeout(() => process.exit(1), 10000).unref();
+}
 if (import.meta.main) {
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
   loop(scan, 15000);
   loop(sample, 60000);
   loop(deliver, 800);

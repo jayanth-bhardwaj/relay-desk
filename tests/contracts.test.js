@@ -17,4 +17,5 @@ test("role and input restrictions", () => {
   assert.throws(() => message.parse({ body: " ", visibility: "public" }));
   assert.throws(() => durations.parse({ reply: 0, resolution: 60 }));
   assert.throws(() => page({ limit: 101 }));
+  assert.throws(() => page({ cursor: "not-a-cursor" }));
 });
