@@ -112,7 +112,7 @@ export async function deliver() {
   if (done)
     await emit("worker", {
       kind: "log",
-      level: state === "sent" ? "info" : "warn",
+      level: state === "sent" ? "info" : "warning",
       category: "availability",
       code: {
         sent: "notice_sent",

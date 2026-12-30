@@ -23,11 +23,17 @@ Create a private staging parent Relay Desk API and related worker, security, que
 
 The sender transmits one approved event per packet and retains IDs across retries. Compare accepted plus duplicates against one. Query held, attempts, due and ack in telemetry_outbox for troubleshooting. Query counters.drops for capacity drops. Unacknowledged events accrue even with the sender disabled, up to approximately 10,000 pending events. Request events are recorded asynchronously after response completion and may be lost during a process or database outage.
 
+The worker emits `info` for successful mail deliveries and `warning` for retries, failures, and cancellations (matching SentinelAI severity requirements). For backward compatibility, `postEvent` in [post.js](../apps/sender/post.js) normalizes legacy `log` events with `level: "warn"` to `"warning"` on a shallow copy right before transmission without mutating the original object, changing `event_id`, or altering allowlist/size/duplicate checks. Previously held rows in `telemetry_outbox` (`held = true`) are **not** automatically released; inspect and release them explicitly only after reviewing the reason they were held.
+
 Configure read-only collectors separately for PostgreSQL connections and latency, and Redis connected_clients. Match Ready jobs and Open overdue targets against PostgreSQL at sample time. Link a private GitHub repository through the authorized build connector. Never send ticket text or credentials to monitoring.
 
 ## Extended trial
 
-Use an isolated fresh stack and record UTC start and end times. Run the API scenario periodically with `npx playwright test -g claims`. Capture the six printed trace IDs per window. Compare five successful requests, one 409 and the worker trace with the receiver. Additional assertions and setup calls create other events. During one window pause Mailpit until a retry appears, then restore it. Record counts before and after using the following queries in the relay_staging database.
+Use an isolated fresh stack and record UTC start and end times. Run the stability harness ([stability.js](../tests/stability.js)) with the default schedule (`STABILITY_DURATION_HOURS=24`, `STABILITY_INTERVAL_SECONDS=900`, `96` windows). Scheduling is anchored to `performance.now()` so request duration does not accumulate as drift, and the default run waits through the final 900-second interval before capturing the final database snapshot so the full 24 hours are covered. Explicit `STABILITY_WINDOWS` overrides support short dry runs without a trailing wait; invalid durations, intervals, or window counts are rejected with `RangeError`.
+
+At the start of every window, [stability.js](../tests/stability.js) re-authenticates all four fictional users (`lena`, `maya`, `theo`, `noah`), passing each user's previous `sid` cookie so the backend rotates and revokes the old session in PostgreSQL. Fresh cookies and CSRF tokens are kept in memory only and validated against `/api/me`, and workspace memberships and team IDs are refreshed each window without extending the eight-hour session lifetime or replaying failed writes.
+
+Alternatively, run the API scenario periodically with `npx playwright test -g claims`. Capture the six printed trace IDs per window. Compare five successful requests, one 409 and the worker trace with the receiver. Additional assertions and setup calls create other events. During one window pause Mailpit until a retry appears, then restore it. Record counts before and after using the following queries in the relay_staging database.
 
 ```sql
 select now(),state,attempts,count(*) from jobs group by state,attempts;

@@ -8,10 +8,14 @@ const allowed = {
 export async function postEvent(url, key, event, send = fetch) {
   if (!event || typeof event !== "object" || !Object.hasOwn(allowed, event.kind))
     return { ok: false, held: true };
-  const body = JSON.stringify({ events: [event] });
+  const normalized =
+    event.kind === "log" && event.level === "warn"
+      ? { ...event, level: "warning" }
+      : event;
+  const body = JSON.stringify({ events: [normalized] });
   const fields = allowed[event.kind];
   if (
-    Object.keys(event).some((k) => ![...common, ...fields].includes(k)) ||
+    Object.keys(normalized).some((k) => ![...common, ...fields].includes(k)) ||
     Buffer.byteLength(body) > 16384 ||
     !key
   )

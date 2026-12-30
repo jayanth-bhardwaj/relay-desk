@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { env, pool } from "../db/core.js";
+import { buildSchedule, nextDelayMs } from "./stability-schedule.js";
 
 const apiRoot = env.STABILITY_BASE_URL || "http://api:3000";
 const base = apiRoot + "/api/";
 const origin = env.ORIGIN || "https://localhost:8446";
-const totalHours = Number(env.STABILITY_DURATION_HOURS || 24);
-const intervalSec = Number(env.STABILITY_INTERVAL_SECONDS || 900);
-const maxWindows = Number(
-  env.STABILITY_WINDOWS || Math.max(1, Math.ceil((totalHours * 3600) / intervalSec)),
-);
+const schedule = buildSchedule({
+  durationHours: env.STABILITY_DURATION_HOURS,
+  intervalSeconds: env.STABILITY_INTERVAL_SECONDS,
+  windows: env.STABILITY_WINDOWS,
+});
 const logFile = env.STABILITY_LOG || "";
 
 function record(entry) {
@@ -40,19 +41,51 @@ async function snapshot() {
   };
 }
 
+function parseSidCookie(header) {
+  assert.ok(header, "missing set-cookie header");
+  const pair = header.split(";")[0].trim();
+  assert.ok(pair.startsWith("sid=") && pair.length > 4, "invalid sid cookie");
+  return pair;
+}
+
+const sessionCookies = new Map();
+
 async function login(name) {
+  const prevCookie = sessionCookies.get(name);
   const r = await fetch(base + "auth/login", {
     method: "POST",
-    headers: { origin, "Content-Type": "application/json" },
+    headers: {
+      origin,
+      "Content-Type": "application/json",
+      ...(prevCookie ? { cookie: prevCookie } : {}),
+    },
     body: JSON.stringify({
       email: name + "@relay.test",
       password: env.DEMO_PASSWORD,
     }),
   });
-  assert.equal(r.status, 200, `login failed for ${name}`);
-  const cookie = r.headers.get("set-cookie").split(";")[0];
-  const { csrf } = await r.json();
-  const me = await (await fetch(base + "me", { headers: { cookie } })).json();
+  assert.equal(r.status, 200, `login failed for ${name}: ${r.status}`);
+  const cookie = parseSidCookie(r.headers.get("set-cookie"));
+  // Store immediately in memory so a subsequent failure cannot leave a revoked cookie cached.
+  sessionCookies.set(name, cookie);
+  const authBody = await r.json();
+  assert.ok(
+    typeof authBody?.csrf === "string" && authBody.csrf.length > 0,
+    `missing csrf token for ${name}`,
+  );
+
+  const meRes = await fetch(base + "me", { headers: { cookie } });
+  assert.equal(meRes.status, 200, `profile fetch failed for ${name}: ${meRes.status}`);
+  const me = await meRes.json();
+  assert.ok(
+    typeof me?.csrf === "string" && me.csrf === authBody.csrf,
+    `csrf mismatch for ${name}`,
+  );
+  assert.ok(
+    Array.isArray(me.memberships) && me.memberships.length > 0,
+    `missing memberships for ${name}`,
+  );
+
   return async (
     path,
     method = "GET",
@@ -61,25 +94,24 @@ async function login(name) {
     key = crypto.randomUUID(),
     wsIndex = 0,
   ) => {
-    const res = await fetch(
-      base + "workspaces/" + me.memberships[wsIndex].w + "/" + path,
-      {
-        method,
-        headers: {
-          cookie,
-          origin,
-          "X-CSRF-Token": csrf,
-          ...(method === "GET"
-            ? {}
-            : {
-                "Content-Type": "application/json",
-                "Idempotency-Key": key,
-              }),
-          ...(version ? { "If-Match": '"' + version + '"' } : {}),
-        },
-        body: method === "GET" ? undefined : JSON.stringify(data),
+    const wid = me.memberships[wsIndex]?.w;
+    assert.ok(wid, `missing workspace membership[${wsIndex}] for ${name}`);
+    const res = await fetch(base + "workspaces/" + wid + "/" + path, {
+      method,
+      headers: {
+        cookie,
+        origin,
+        "X-CSRF-Token": me.csrf,
+        ...(method === "GET"
+          ? {}
+          : {
+              "Content-Type": "application/json",
+              "Idempotency-Key": key,
+            }),
+        ...(version ? { "If-Match": '"' + version + '"' } : {}),
       },
-    );
+      body: method === "GET" ? undefined : JSON.stringify(data),
+    });
     return {
       status: res.status,
       body: await res.json(),
@@ -89,18 +121,22 @@ async function login(name) {
 }
 
 const startedAt = new Date().toISOString();
+const startMono = performance.now();
 const before = await snapshot();
-record({ event: "trial_start", startedAt, maxWindows, intervalSec, before });
-
-const [lena, maya, theo, noah] = await Promise.all(
-  ["lena", "maya", "theo", "noah"].map(login),
-);
-const teamId = (await lena("teams")).body[0].id;
+record({
+  event: "trial_start",
+  startedAt,
+  maxWindows: schedule.totalWindows,
+  intervalSec: schedule.intervalSec,
+  durationHours: schedule.durationHours,
+  waitFinalInterval: schedule.waitFinalInterval,
+  before,
+});
 
 let passed = 0,
   failed = 0;
 
-for (let w = 1; w <= maxWindows; w++) {
+for (let w = 1; w <= schedule.totalWindows; w++) {
   try {
     const [health, ready] = await Promise.all([
       fetch(apiRoot + "/health"),
@@ -109,6 +145,17 @@ for (let w = 1; w <= maxWindows; w++) {
     assert.equal(health.status, 200, "/health not 200");
     assert.equal(ready.status, 200, "/ready not 200");
     const readyBody = await ready.json();
+
+    const [lena, maya, theo, noah] = await Promise.all(
+      ["lena", "maya", "theo", "noah"].map(login),
+    );
+    const teamsRes = await lena("teams");
+    assert.equal(teamsRes.status, 200, `teams fetch failed: ${teamsRes.status}`);
+    assert.ok(
+      Array.isArray(teamsRes.body) && teamsRes.body[0]?.id,
+      "missing team id",
+    );
+    const teamId = teamsRes.body[0].id;
 
     const created = await lena("tickets", "POST", {
       title: `[TRIAL] window ${w}`,
@@ -181,7 +228,9 @@ for (let w = 1; w <= maxWindows; w++) {
       error: err instanceof Error ? err.message : String(err),
     });
   }
-  if (w < maxWindows) await sleep(intervalSec * 1000);
+
+  const delayMs = nextDelayMs(schedule, startMono, w, performance.now());
+  if (delayMs > 0) await sleep(delayMs);
 }
 
 const after = await snapshot();
@@ -189,6 +238,7 @@ record({
   event: "trial_end",
   startedAt,
   endedAt: new Date().toISOString(),
+  elapsedSec: Number(((performance.now() - startMono) / 1000).toFixed(3)),
   passed,
   failed,
   drops_delta: after.drops - before.drops,
